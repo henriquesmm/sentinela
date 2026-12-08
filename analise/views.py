@@ -70,7 +70,93 @@ REGRAS_TEXTO = [
         "Confira a entrega pelo aplicativo ou canal oficial da transportadora.",
         "entrega",
     ),
+    (
+        re.compile(
+            r"\b(?:mudei de número|mudei de numero|troquei de número|"
+            r"troquei de numero|meu novo número|meu novo numero|"
+            r"esse é meu novo|esse e meu novo|"
+            r"salva (?:esse|este|meu) (?:novo )?(?:número|numero|contato))\b",
+            re.IGNORECASE,
+        ),
+        25,
+        "A pessoa diz ter trocado de número, tática comum do golpe do falso parente.",
+        "Ligue para o número antigo da pessoa ou confirme por outro meio antes de responder.",
+        "parente",
+    ),
+    (
+        re.compile(
+            r"\b(?:me (?:manda|mande|empresta|empreste|transfere|faz|faça|faca)|"
+            r"preciso (?:de|que)|precisando(?: de)?|precisava(?: de)?|"
+            r"pode me (?:emprestar|mandar|fazer|ajudar)|"
+            r"consegue me (?:emprestar|mandar|fazer|ajudar))\b"
+            r".{0,40}\b(?:pix|dinheiro|transferência|transferencia|emprestado)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        25,
+        "A mensagem pede dinheiro ou Pix.",
+        "Não transfira dinheiro sem confirmar por voz, ligando para o número que você já conhece.",
+        "parente",
+    ),
+    (
+        re.compile(
+            r"\b(?:vaga|vagas|emprego|contratação|contratacao|trabalho remoto|"
+            r"trabalho em casa|home office)\b.{0,60}"
+            r"\b(?:taxa|pague|pagamento|depósito|deposito|kit|uniforme|"
+            r"curso obrigatório|curso obrigatorio)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        25,
+        "A oferta de emprego exige pagamento antecipado.",
+        "Empresas sérias não cobram para contratar. Pesquise a empresa em canais oficiais.",
+        "emprego",
+    ),
+    (
+        re.compile(
+            r"\b(?:ganhe|ganhar|renda extra de|receba)\b.{0,30}"
+            r"\b(?:por dia|por hora|por semana|diários|diarios)\b",
+            re.IGNORECASE | re.DOTALL,
+        ),
+        20,
+        "A mensagem promete ganho fácil e rápido.",
+        "Desconfie de promessas de dinheiro fácil, principalmente se pedirem pagamento ou dados.",
+        "emprego",
+    ),
+    (
+        re.compile(
+            r"\b(?:compra|transação|transacao|movimentação|movimentacao|"
+            r"transferência|transferencia)\s+(?:suspeita|não reconhecida|"
+            r"nao reconhecida|não autorizada|nao autorizada|em análise|em analise)\b",
+            re.IGNORECASE,
+        ),
+        20,
+        "A mensagem alerta sobre uma compra ou transação suspeita.",
+        "Não ligue para números da mensagem. Use o telefone que está no verso do cartão ou no app.",
+        "suporte",
+    ),
+    (
+        re.compile(
+            r"\b(?:central de segurança|central de seguranca|setor de fraudes|"
+            r"setor de segurança|setor de seguranca|departamento de fraudes)\b",
+            re.IGNORECASE,
+        ),
+        20,
+        "A mensagem se apresenta como setor de segurança ou fraudes.",
+        "Não ligue para números da mensagem. Use o telefone que está no verso do cartão ou no app.",
+        "suporte",
+    ),
+    (
+        re.compile(
+            r"\b(?:anydesk|teamviewer|rustdesk|acesso remoto)\b",
+            re.IGNORECASE,
+        ),
+        40,
+        "A mensagem pede para instalar um programa de acesso remoto.",
+        "Nunca instale programas de acesso remoto a pedido de quem entrou em contato com você.",
+        "suporte",
+    ),
 ]
+
+CATEGORIAS_COM_NEGACAO = {"phishing", "suporte"}
 
 REGEX_LINK = re.compile(
     r"""(?i)\b(?:https?://|www\.)[^\s<>'"]+|"""
@@ -87,11 +173,37 @@ MARCAS = (
     "amazon", "mercadolivre", "correios",
 )
 
+DOMINIOS_OFICIAIS = {
+    "caixa.gov.br",
+    "paypal.com",
+    "paypal.com.br",
+    "nubank.com.br",
+    "itau.com.br",
+    "itau.com",
+    "bradesco.com.br",
+    "bradesco",
+    "bradescoseguros.com.br",
+    "bradescocartoes.com.br",
+    "amazon.com",
+    "amazon.com.br",
+    "amazonaws.com",
+    "mercadolivre.com.br",
+    "mercadolivre.com",
+    "correios.com.br",
+}
+
+
+def dominio_e_oficial(dominio):
+    return any(
+        dominio == oficial or dominio.endswith(f".{oficial}")
+        for oficial in DOMINIOS_OFICIAIS
+    )
+
 
 def normalizar_dominio_para_comparacao(rotulo):
-    """Simplifica alguns caracteres visualmente parecidos em domínios."""
     equivalencias = str.maketrans({"l": "i", "1": "i", "0": "o"})
     return rotulo.casefold().translate(equivalencias)
+
 
 def contexto_tem_negacao(conteudo, inicio):
     separadores = ".!?;\n"
@@ -105,6 +217,7 @@ def contexto_tem_negacao(conteudo, inicio):
         re.search(r"\b(?:não|nao|nunca|jamais|evite)\b", contexto)
     )
 
+
 def analisar_conteudo(conteudo):
     alertas = []
     pontuacao = 0
@@ -114,7 +227,10 @@ def analisar_conteudo(conteudo):
     for regra, peso, motivo, recomendacao, categoria in REGRAS_TEXTO:
         for correspondencia in regra.finditer(conteudo):
             inicio, fim = correspondencia.span()
-            if categoria == "phishing" and contexto_tem_negacao(conteudo, inicio):
+            if (
+                categoria in CATEGORIAS_COM_NEGACAO
+                and contexto_tem_negacao(conteudo, inicio)
+            ):
                 continue
             alertas.append({
                 "trecho": conteudo[inicio:fim],
@@ -173,23 +289,24 @@ def analisar_conteudo(conteudo):
                 "O domínio contém caracteres codificados que podem imitar outros nomes.",
             ))
 
-        for rotulo in dominio.split("."):
-            rotulo_normalizado = normalizar_dominio_para_comparacao(rotulo)
-            marca_parecida = next(
-                (
-                    marca
-                    for marca in MARCAS
-                    if marca in rotulo_normalizado
-                    and rotulo_normalizado != marca
-                ),
-                None,
-            )
-            if marca_parecida:
-                sinais_do_link.append((
-                    25,
-                    f"O domínio contém uma grafia parecida com a marca {marca_parecida.upper()}.",
-                ))
-                break
+        if not dominio_e_oficial(dominio):
+            for rotulo in dominio.split("."):
+                rotulo_normalizado = normalizar_dominio_para_comparacao(rotulo)
+                marca_parecida = next(
+                    (
+                        marca
+                        for marca in MARCAS
+                        if normalizar_dominio_para_comparacao(marca) in rotulo_normalizado
+                        and rotulo != marca
+                    ),
+                    None,
+                )
+                if marca_parecida:
+                    sinais_do_link.append((
+                        25,
+                        f"O domínio contém uma grafia parecida com a marca {marca_parecida.upper()}.",
+                    ))
+                    break
 
         for peso, motivo in sinais_do_link:
             alertas.append({
@@ -220,6 +337,12 @@ def analisar_conteudo(conteudo):
         categoria = "Nenhum tipo identificado"
     elif "phishing" in categorias:
         categoria = "Possível phishing"
+    elif "suporte" in categorias:
+        categoria = "Possível falso suporte do banco"
+    elif "parente" in categorias:
+        categoria = "Possível golpe do falso parente ou amigo"
+    elif "emprego" in categorias:
+        categoria = "Possível falsa vaga de emprego"
     elif "cobranca" in categorias:
         categoria = "Possível falsa cobrança"
     elif "premio" in categorias:
