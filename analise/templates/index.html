@@ -1,0 +1,96 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Analise mensagens e links suspeitos com o Sentinela.">
+  <title>Sentinela - Análise de golpes digitais</title>
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+  <script src="{% static 'app.js' %}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">Sentinela</a>
+  </header>
+
+  <main class="page">
+    <section class="intro">
+      <p class="eyebrow">Análise de segurança digital</p>
+      <h1>Confira antes de clicar.</h1>
+      <p>
+        Cole uma mensagem, um link ou os dois juntos. O Sentinela explica
+        os sinais que encontrar.
+      </p>
+    </section>
+
+    <section class="workspace" aria-label="Analisar conteúdo">
+      <form id="analysis-form" class="input-card">
+        {% csrf_token %}
+
+        <div class="card-heading">
+          <div>
+            <h2>O que você recebeu?</h2>
+            <p>Não informe senhas, códigos ou dados bancários.</p>
+          </div>
+        </div>
+
+        <label for="conteudo">Mensagem, link ou ambos</label>
+        <textarea
+          id="conteudo"
+          name="conteudo"
+          rows="7"
+          maxlength="5000"
+          placeholder="Cole aqui a mensagem e, se houver, o link recebido..."
+          required
+        ></textarea>
+
+        <div class="form-footer">
+          <span id="char-count">0 / 5000</span>
+          <button id="analyze-button" type="submit">Analisar conteúdo</button>
+        </div>
+
+        <p id="form-error" class="form-error" role="alert" hidden></p>
+      </form>
+
+      <section id="result-card" class="result-card" aria-live="polite" hidden>
+        <div class="result-heading">
+          <div>
+            <h2>Análise concluída</h2>
+          </div>
+          <span id="risk-badge" class="risk-badge"></span>
+        </div>
+
+        <p class="result-category">
+          Categoria provável: <strong id="category"></strong>
+        </p>
+
+        <div id="highlight-box" class="highlight-box" hidden>
+          <h3>Trechos identificados</h3>
+          <p id="highlighted-text"></p>
+        </div>
+
+        <div>
+          <h3>Sinais encontrados</h3>
+          <ul id="alerts-list" class="result-list"></ul>
+        </div>
+
+        <div>
+          <h3>O que fazer</h3>
+          <ul id="recommendations-list" class="result-list recommendations"></ul>
+        </div>
+
+        <p class="disclaimer">
+          Esta análise é uma estimativa. A ausência de alertas não garante que
+          a mensagem ou o link sejam seguros.
+        </p>
+      </section>
+    </section>
+
+    <footer class="page-footer">
+      <span>Sentinela</span>
+      <span>Analise com atenção. Confirme pelos canais oficiais.</span>
+    </footer>
+  </main>
+</body>
+</html>
